@@ -1,9 +1,12 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import Image from "next/image";
+import { Turnstile } from "@marsidev/react-turnstile";
 
 function InvolvedForm({ selectedMinistryId, selectedMinistry }) {
   const [status, setStatus] = useState(null);
+  const [token, setToken] = useState(null);
+  const turnstileRef = useRef(null);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -12,6 +15,7 @@ function InvolvedForm({ selectedMinistryId, selectedMinistry }) {
     const formData = new FormData(e.target);
     // include selectedMinistryId (hidden input already present) and other fields
     const payload = Object.fromEntries(formData.entries());
+    payload.turnstile_token = token;
 
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
     const endpoint = `${baseUrl}/api/involvement`;
@@ -36,6 +40,9 @@ function InvolvedForm({ selectedMinistryId, selectedMinistry }) {
     } catch (err) {
       console.error("Involvement POST error:", err);
       setStatus("error");
+    } finally {
+      turnstileRef.current?.reset();
+      setToken(null);
     }
   }
 
@@ -168,6 +175,14 @@ function InvolvedForm({ selectedMinistryId, selectedMinistry }) {
                   ></textarea>
                 </div>
                 <div className="modal-footer">
+                  <div>
+                    <Turnstile
+                      siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+                      onSuccess={setToken}
+                      onExpire={() => setToken(null)}
+                      ref={turnstileRef}
+                    />
+                  </div>
                   <button
                     type="button"
                     className="custom-btn-alt"
@@ -178,7 +193,7 @@ function InvolvedForm({ selectedMinistryId, selectedMinistry }) {
                   <button
                     type="submit"
                     className="custom-btn"
-                    disabled={status === "sending"}
+                    disabled={status === "sending" || !token}
                   >
                     {status === "sending" ? "Sending..." : "Send"}
                   </button>
