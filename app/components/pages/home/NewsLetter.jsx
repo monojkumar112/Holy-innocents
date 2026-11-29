@@ -1,14 +1,17 @@
 "use client";
 import Image from "next/image";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { IoMdClose } from "react-icons/io";
 import axios from "axios";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
 import Link from "next/link";
+import { Turnstile } from "@marsidev/react-turnstile";
 const NewsLetter = () => {
   const [newsletter, setNewsletter] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [token, setToken] = useState(null);
+  const turnstileRef = useRef(null);
   const [formData, setFormData] = useState({
     email: "",
   });
@@ -50,10 +53,10 @@ const NewsLetter = () => {
     setMessage("");
 
     try {
-      const response = await axios.post(
-        `${baseUrl}/api/subscription`,
-        formData
-      );
+      const response = await axios.post(`${baseUrl}/api/subscription`, {
+        ...formData,
+        turnstile_token: token,
+      });
 
       if (response.data) {
         setMessage(response.data.message || "Subscription successful!");
@@ -84,6 +87,8 @@ const NewsLetter = () => {
       }
     } finally {
       setLoading(false);
+      turnstileRef.current?.reset();
+      setToken(null);
     }
   };
 
@@ -220,9 +225,21 @@ const NewsLetter = () => {
                 />
               </div>
 
-              <button type="submit" className="custom-btn" disabled={loading}>
-                {loading ? "Submitting..." : "Submit"}
-              </button>
+              <div className="flex">
+                <Turnstile
+                  siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+                  onSuccess={setToken}
+                  onExpire={() => setToken(null)}
+                  ref={turnstileRef}
+                />
+                <button
+                  type="submit"
+                  className="custom-btn"
+                  disabled={loading || !token}
+                >
+                  {loading ? "Submitting..." : "Submit"}
+                </button>
+              </div>
             </form>
           </div>
         </div>
